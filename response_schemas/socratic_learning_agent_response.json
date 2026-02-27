@@ -1,0 +1,28 @@
+{
+  "agent_name": "Socratic Learning Agent",
+  "agent_id": "69a1cb9d836a1f12ace3f5d7",
+  "description": "Reads the learner's current skills graph to identify the highest-priority knowledge gap, then delivers a personalized Socratic lesson targeting that gap. Uses guided questioning, worked examples, and conceptual probing drawn from official NVIDIA documentation. Updates the skills graph after each lesson session with new mastery levels and time invested.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "current_topic": "string",
+    "learning_objective": "string",
+    "sources_cited": [
+      "string"
+    ],
+    "skills_update": "string",
+    "lesson_complete": "boolean"
+  },
+  "example_response": {
+    "message": "The Socratic response or question to the learner",
+    "current_topic": "sample",
+    "learning_objective": "sample",
+    "sources_cited": [
+      "sample string"
+    ],
+    "skills_update": "sample",
+    "lesson_complete": false
+  }
+}

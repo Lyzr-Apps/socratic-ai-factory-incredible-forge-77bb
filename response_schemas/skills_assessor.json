@@ -1,0 +1,78 @@
+{
+  "agent_name": "Skills Assessor Agent",
+  "agent_id": "69a1cb9d53640313a0519f08",
+  "description": "Conducts adaptive skills assessment through conversational diagnostic questions covering all NVIDIA AI Factory components.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "skills_graph": "object|null",
+    "assessment_complete": "boolean"
+  },
+  "full_json_schema": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "SkillsAssessorResponse",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The conversational response to the learner"
+          },
+          "skills_graph": {
+            "type": ["object", "null"],
+            "description": "Skills graph data, null if assessment is still in progress",
+            "properties": {
+              "overall_mastery": { "type": "number" },
+              "total_time_invested": { "type": "string" },
+              "lessons_completed": { "type": "number" },
+              "problems_solved": { "type": "number" },
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "mastery": { "type": "number" },
+                    "depth": { "type": "string" },
+                    "practical": { "type": "number" },
+                    "theoretical": { "type": "number" },
+                    "confidence": { "type": "number" },
+                    "prerequisites_met": { "type": "boolean" },
+                    "time_invested": { "type": "string" }
+                  },
+                  "required": ["name", "mastery", "depth", "practical", "theoretical", "confidence", "prerequisites_met", "time_invested"],
+                  "additionalProperties": false
+                }
+              },
+              "priority_gaps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "topic": { "type": "string" },
+                    "severity": { "type": "string" },
+                    "component": { "type": "string" }
+                  },
+                  "required": ["topic", "severity", "component"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["overall_mastery", "total_time_invested", "lessons_completed", "problems_solved", "components", "priority_gaps"],
+            "additionalProperties": false
+          },
+          "assessment_complete": {
+            "type": "boolean",
+            "description": "Whether the assessment is complete"
+          }
+        },
+        "required": ["message", "skills_graph", "assessment_complete"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

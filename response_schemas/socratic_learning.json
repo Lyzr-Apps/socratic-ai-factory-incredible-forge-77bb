@@ -1,0 +1,67 @@
+{
+  "agent_name": "Socratic Learning Agent",
+  "agent_id": "69a1cb9d836a1f12ace3f5d7",
+  "description": "Delivers personalized Socratic lessons targeting knowledge gaps in NVIDIA AI Factory deployment.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "current_topic": "string|null",
+    "learning_objective": "string|null",
+    "sources_cited": ["string"],
+    "skills_update": "object|null",
+    "lesson_complete": "boolean"
+  },
+  "full_json_schema": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "SocraticLearningResponse",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The Socratic response or question to the learner"
+          },
+          "current_topic": {
+            "type": ["string", "null"],
+            "description": "The current lesson topic"
+          },
+          "learning_objective": {
+            "type": ["string", "null"],
+            "description": "The specific learning objective for this lesson"
+          },
+          "sources_cited": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "NVIDIA documentation sources referenced"
+          },
+          "skills_update": {
+            "type": ["object", "null"],
+            "description": "Skills update data, null if lesson is still in progress",
+            "properties": {
+              "component": { "type": "string" },
+              "mastery_change": { "type": "number" },
+              "new_mastery": { "type": "number" },
+              "depth_change": { "type": "string" },
+              "practical_change": { "type": "number" },
+              "theoretical_change": { "type": "number" },
+              "time_added": { "type": "string" },
+              "lesson_topic": { "type": "string" }
+            },
+            "required": ["component", "mastery_change", "new_mastery", "depth_change", "practical_change", "theoretical_change", "time_added", "lesson_topic"],
+            "additionalProperties": false
+          },
+          "lesson_complete": {
+            "type": "boolean",
+            "description": "Whether the lesson is complete"
+          }
+        },
+        "required": ["message", "current_topic", "learning_objective", "sources_cited", "skills_update", "lesson_complete"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "agents": {
+    "skills_assessor": {
+      "agent_id": "69a1cb9d53640313a0519f08",
+      "name": "Skills Assessor Agent",
+      "provider": "perplexity",
+      "model": "sonar-pro",
+      "temperature": 0.4,
+      "top_p": 0.95
+    },
+    "socratic_learning": {
+      "agent_id": "69a1cb9d836a1f12ace3f5d7",
+      "name": "Socratic Learning Agent",
+      "provider": "perplexity",
+      "model": "sonar-pro",
+      "temperature": 0.5,
+      "top_p": 0.95
+    },
+    "jit_assistant": {
+      "agent_id": "69a1cb9d64718f82ff22f39b",
+      "name": "Just-in-Time Assistant Agent",
+      "provider": "perplexity",
+      "model": "sonar-pro",
+      "temperature": 0.3,
+      "top_p": 0.95
+    }
+  },
+  "workflow_pattern": "multiple_independent_agents",
+  "total_agents": 3
+}

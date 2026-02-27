@@ -1,0 +1,18 @@
+{
+  "agent_name": "Skills Assessor Agent",
+  "agent_id": "69a1cb9d53640313a0519f08",
+  "description": "Conducts adaptive skills assessment through conversational diagnostic questions covering all NVIDIA AI Factory components (DGX systems, networking, orchestration, Base Command Manager, storage, security). Generates and updates the comprehensive skills graph with mastery levels, depth ratings, practical vs. theoretical scores, confidence levels, prerequisites status, and time tracking.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "skills_graph": "string",
+    "assessment_complete": "boolean"
+  },
+  "example_response": {
+    "message": "The conversational response to the learner",
+    "skills_graph": "sample",
+    "assessment_complete": false
+  }
+}

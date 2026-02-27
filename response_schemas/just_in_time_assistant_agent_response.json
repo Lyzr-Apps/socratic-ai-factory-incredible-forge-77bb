@@ -1,0 +1,26 @@
+{
+  "agent_name": "Just-in-Time Assistant Agent",
+  "agent_id": "69a1cb9d64718f82ff22f39b",
+  "description": "Provides real-time deployment troubleshooting help using a two-phase approach: delivers a concise, actionable answer first, then offers deeper Socratic exploration if the learner wants to understand the underlying concepts. Sources answers exclusively from NVIDIA documentation. Updates the skills graph based on topics discussed and problems resolved.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "response_phase": "string",
+    "sources_cited": [
+      "string"
+    ],
+    "skills_update": "string",
+    "explore_deeper_available": "boolean"
+  },
+  "example_response": {
+    "message": "The response - either quick answer or Socratic exploration",
+    "response_phase": "quick_answer or socratic_exploration",
+    "sources_cited": [
+      "sample string"
+    ],
+    "skills_update": "sample",
+    "explore_deeper_available": false
+  }
+}

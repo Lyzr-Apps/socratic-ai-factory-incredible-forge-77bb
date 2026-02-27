@@ -1,0 +1,61 @@
+{
+  "agent_name": "Just-in-Time Assistant Agent",
+  "agent_id": "69a1cb9d64718f82ff22f39b",
+  "description": "Provides real-time NVIDIA AI Factory deployment troubleshooting with two-phase approach.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "response_phase": "string",
+    "sources_cited": ["string"],
+    "skills_update": "object|null",
+    "explore_deeper_available": "boolean"
+  },
+  "full_json_schema": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "JITAssistantResponse",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "The response - either quick answer or Socratic exploration"
+          },
+          "response_phase": {
+            "type": "string",
+            "description": "quick_answer or socratic_exploration"
+          },
+          "sources_cited": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "NVIDIA documentation sources referenced"
+          },
+          "skills_update": {
+            "type": ["object", "null"],
+            "description": "Skills update data, null if conversation is ongoing",
+            "properties": {
+              "component": { "type": "string" },
+              "mastery_change": { "type": "number" },
+              "new_mastery": { "type": "number" },
+              "practical_change": { "type": "number" },
+              "theoretical_change": { "type": "number" },
+              "time_added": { "type": "string" },
+              "problem_topic": { "type": "string" }
+            },
+            "required": ["component", "mastery_change", "new_mastery", "practical_change", "theoretical_change", "time_added", "problem_topic"],
+            "additionalProperties": false
+          },
+          "explore_deeper_available": {
+            "type": "boolean",
+            "description": "Whether deeper Socratic exploration is available"
+          }
+        },
+        "required": ["message", "response_phase", "sources_cited", "skills_update", "explore_deeper_available"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

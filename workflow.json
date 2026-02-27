@@ -1,0 +1,42 @@
+{
+  "nodes": [
+    {
+      "id": "input_node",
+      "type": "Input",
+      "label": "User Query",
+      "nodeCategory": "input"
+    },
+    {
+      "id": "skills_assessor",
+      "type": "Agent",
+      "label": "Skills Assessor Agent",
+      "nodeCategory": "agent"
+    },
+    {
+      "id": "socratic_learning",
+      "type": "Agent",
+      "label": "Socratic Learning Agent",
+      "nodeCategory": "agent"
+    },
+    {
+      "id": "jit_assistant",
+      "type": "Agent",
+      "label": "Just-in-Time Assistant Agent",
+      "nodeCategory": "agent"
+    }
+  ],
+  "edges": [
+    {
+      "source": "input_node",
+      "target": "skills_assessor"
+    },
+    {
+      "source": "input_node",
+      "target": "socratic_learning"
+    },
+    {
+      "source": "input_node",
+      "target": "jit_assistant"
+    }
+  ]
+}
