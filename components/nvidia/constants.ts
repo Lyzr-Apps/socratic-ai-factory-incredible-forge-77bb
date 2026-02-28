@@ -11,16 +11,16 @@ export const AGENTS = [
   {
     id: SKILLS_ASSESSOR_AGENT_ID,
     name: 'Skills Assessor',
-    purpose: 'Evaluates your NVIDIA AI Factory deployment knowledge',
+    purpose: 'Maps your AI Factory deployment competency',
   },
   {
     id: SOCRATIC_LEARNING_AGENT_ID,
-    name: 'Socratic Tutor',
-    purpose: 'Guides adaptive lessons through Socratic questioning',
+    name: 'Guided Explorer',
+    purpose: 'Deepens understanding through Socratic discovery',
   },
   {
     id: JIT_ASSISTANT_AGENT_ID,
-    name: 'JIT Assistant',
-    purpose: 'Provides just-in-time deployment troubleshooting',
+    name: 'JIT Troubleshooter',
+    purpose: 'Instant answers for real deployment challenges',
   },
 ];

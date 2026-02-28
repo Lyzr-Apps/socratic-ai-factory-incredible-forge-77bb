@@ -26,12 +26,12 @@ class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
-          <div className="text-center p-8 max-w-md">
-            <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
+          <div className="text-center p-8 max-w-md glass-card rounded-lg">
+            <h2 className="text-lg font-semibold mb-2 text-primary">Something went wrong</h2>
             <p className="text-muted-foreground mb-4 text-sm">{this.state.error}</p>
             <button
               onClick={() => this.setState({ hasError: false, error: '' })}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm"
+              className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90 transition-colors"
             >
               Try again
             </button>
@@ -86,10 +86,10 @@ export default function Page() {
               return {
                 ...comp,
                 mastery: update.new_mastery ?? comp.mastery,
-                practical: (comp.practical ?? 0) + (update.practical_change ?? 0),
-                theoretical: (comp.theoretical ?? 0) + (update.theoretical_change ?? 0),
+                practical: Math.min(100, (comp.practical ?? 0) + (update.practical_change ?? 0)),
+                theoretical: Math.min(100, (comp.theoretical ?? 0) + (update.theoretical_change ?? 0)),
                 depth: update.depth_change != null
-                  ? (typeof update.depth_change === 'string' ? update.depth_change : (typeof comp.depth === 'number' ? comp.depth + update.depth_change : update.depth_change))
+                  ? (typeof update.depth_change === 'string' ? update.depth_change : (typeof comp.depth === 'number' ? Math.min(100, comp.depth + update.depth_change) : update.depth_change))
                   : comp.depth,
               };
             }
@@ -120,9 +120,10 @@ export default function Page() {
   if (!mounted) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex items-center gap-2 text-muted-foreground">
+        <div className="flex items-center gap-3 text-muted-foreground">
           <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-          <span className="text-sm">Loading...</span>
+          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" style={{ animationDelay: '0.2s' }} />
+          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" style={{ animationDelay: '0.4s' }} />
         </div>
       </div>
     );
@@ -140,9 +141,18 @@ export default function Page() {
         />
 
         <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex items-center justify-end px-4 py-2 border-b border-border/20">
+          {/* Top bar */}
+          <div className="flex items-center justify-between px-4 py-2 border-b border-border/10">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Sample Data</span>
+              <span className="text-[10px] text-muted-foreground/40 uppercase tracking-wider">
+                {activeScreen === 'dashboard' && 'Command Center'}
+                {activeScreen === 'learning' && 'Guided Exploration'}
+                {activeScreen === 'solver' && 'Problem Solver'}
+                {activeScreen === 'skills' && 'Skills Map'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-muted-foreground/40">Demo Data</span>
               <Switch
                 checked={sampleMode}
                 onCheckedChange={setSampleMode}
@@ -150,6 +160,7 @@ export default function Page() {
             </div>
           </div>
 
+          {/* Main content */}
           <div className="flex-1 flex flex-col overflow-hidden">
             {activeScreen === 'dashboard' && (
               <DashboardScreen

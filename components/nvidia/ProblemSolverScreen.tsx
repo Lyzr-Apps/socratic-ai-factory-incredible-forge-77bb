@@ -2,14 +2,13 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { callAIAgent } from '@/lib/aiAgent';
-import { RiSendPlaneLine, RiToolsLine, RiLinkM, RiSearchLine, RiArrowRightSLine, RiArrowLeftSLine } from 'react-icons/ri';
-import { TbZoomQuestion } from 'react-icons/tb';
-import { HiWrenchScrewdriver } from 'react-icons/hi2';
+import { RiSendPlaneLine, RiFlashlightLine, RiLinkM, RiSearchEyeLine, RiArrowRightSLine, RiArrowLeftSLine, RiRefreshLine } from 'react-icons/ri';
+import { TbZoomQuestion, TbBolt, TbSparkles } from 'react-icons/tb';
 import type { ChatMessage, SkillsUpdate } from './types';
 import { JIT_ASSISTANT_AGENT_ID } from './constants';
 
@@ -19,12 +18,17 @@ interface ProblemSolverScreenProps {
   setActiveAgentId: (id: string | null) => void;
 }
 
-function formatInline(text: string) {
-  const parts = text.split(/\*\*(.*?)\*\*/g);
-  if (parts.length === 1) return text;
-  return parts.map((part, i) =>
-    i % 2 === 1 ? <strong key={i} className="font-semibold text-primary">{part}</strong> : part
-  );
+function formatInline(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*.*?\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i} className="font-semibold text-secondary">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={i} className="px-1.5 py-0.5 text-xs bg-muted/40 rounded text-accent font-mono">{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
 }
 
 function renderMarkdown(text: string) {
@@ -32,13 +36,12 @@ function renderMarkdown(text: string) {
   return (
     <div className="space-y-2">
       {text.split('\n').map((line, i) => {
-        if (line.startsWith('### ')) return <h4 key={i} className="font-semibold text-sm mt-3 mb-1 text-primary">{line.slice(4)}</h4>;
+        if (line.startsWith('### ')) return <h4 key={i} className="font-semibold text-sm mt-3 mb-1 text-secondary">{line.slice(4)}</h4>;
         if (line.startsWith('## ')) return <h3 key={i} className="font-semibold text-base mt-3 mb-1">{line.slice(3)}</h3>;
-        if (line.startsWith('# ')) return <h2 key={i} className="font-bold text-lg mt-4 mb-2">{line.slice(2)}</h2>;
-        if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm">{formatInline(line.slice(2))}</li>;
-        if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>;
-        if (line.startsWith('```')) return <div key={i} className="font-mono text-xs bg-muted/30 rounded px-2 py-1 my-1">{line.replace(/```/g, '')}</div>;
-        if (!line.trim()) return <div key={i} className="h-1" />;
+        if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm leading-relaxed">{formatInline(line.slice(2))}</li>;
+        if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm leading-relaxed">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>;
+        if (line.startsWith('```')) return null;
+        if (!line.trim()) return <div key={i} className="h-1.5" />;
         return <p key={i} className="text-sm leading-relaxed">{formatInline(line)}</p>;
       })}
     </div>
@@ -48,9 +51,10 @@ function renderMarkdown(text: string) {
 function TypingIndicator() {
   return (
     <div className="flex items-center gap-1.5 px-4 py-3">
-      <div className="w-2 h-2 rounded-full bg-secondary typing-dot" />
-      <div className="w-2 h-2 rounded-full bg-secondary typing-dot" />
-      <div className="w-2 h-2 rounded-full bg-secondary typing-dot" />
+      <div className="w-1.5 h-1.5 rounded-full bg-secondary typing-dot" />
+      <div className="w-1.5 h-1.5 rounded-full bg-secondary typing-dot" />
+      <div className="w-1.5 h-1.5 rounded-full bg-secondary typing-dot" />
+      <span className="text-[10px] text-muted-foreground/50 ml-2">analyzing...</span>
     </div>
   );
 }
@@ -65,6 +69,13 @@ function parseAgentResponse(result: any) {
   }
   return data;
 }
+
+const QUICK_PROMPTS = [
+  { text: 'Triton model loading fails with OOM error', icon: <TbBolt className="w-3 h-3" /> },
+  { text: 'GPU not detected in Kubernetes pod', icon: <TbBolt className="w-3 h-3" /> },
+  { text: 'InfiniBand link flapping between DGX nodes', icon: <TbBolt className="w-3 h-3" /> },
+  { text: 'Base Command Manager node provisioning stuck', icon: <TbBolt className="w-3 h-3" /> },
+];
 
 export default function ProblemSolverScreen({
   onSkillsUpdate,
@@ -143,7 +154,7 @@ export default function ProblemSolverScreen({
         setError(result.error ?? 'Unable to reach NVIDIA sources');
       }
     } catch {
-      setError('Unable to reach NVIDIA sources - please retry');
+      setError('Unable to reach NVIDIA sources -- please retry');
     } finally {
       setLoading(false);
       setActiveAgentId(null);
@@ -151,7 +162,7 @@ export default function ProblemSolverScreen({
   }, [loading, sessionId, setActiveAgentId, onSkillsUpdate]);
 
   const handleExploreDeeper = (msgContent: string) => {
-    sendMessage(`I want to explore this topic deeper: ${msgContent.slice(0, 200)}`);
+    sendMessage(`I want to understand the concepts behind this deeper. Why does this work? ${msgContent.slice(0, 150)}`);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -163,99 +174,98 @@ export default function ProblemSolverScreen({
 
   return (
     <div className="flex-1 flex overflow-hidden">
+      {/* Main Chat */}
       <div className="flex-1 flex flex-col">
-        <div className="p-4 border-b border-border/30 flex items-center justify-between">
+        {/* Header */}
+        <div className="p-4 border-b border-border/15 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-secondary/15 flex items-center justify-center" style={{ boxShadow: '0 0 5px hsl(300 80% 50% / 0.3)' }}>
-              <HiWrenchScrewdriver className="w-5 h-5 text-secondary" />
+            <div className="w-8 h-8 rounded-md bg-secondary/10 flex items-center justify-center neon-border-magenta">
+              <RiFlashlightLine className="w-4 h-4 text-secondary" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-foreground">Problem Solver</h2>
-              <p className="text-xs text-muted-foreground">Just-in-time deployment troubleshooting</p>
+              <h2 className="text-base font-semibold text-foreground">Problem Solver</h2>
+              <p className="text-[11px] text-muted-foreground">Quick answers first, deeper understanding on demand</p>
             </div>
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setSourcesOpen(!sourcesOpen)}
-            className="text-muted-foreground hover:text-secondary"
+            className="text-muted-foreground/60 hover:text-secondary text-xs"
           >
             {sourcesOpen ? <RiArrowRightSLine className="w-4 h-4" /> : <RiArrowLeftSLine className="w-4 h-4" />}
-            <span className="ml-1 text-xs">{sourcesOpen ? 'Hide' : 'Show'} Sources</span>
+            <span className="ml-1">{sourcesOpen ? 'Hide' : 'Show'} Sources</span>
           </Button>
         </div>
 
         {messages.length === 0 && !loading ? (
+          /* Empty State */
           <div className="flex-1 flex items-center justify-center p-6">
-            <Card className="glass-card border-border/30 max-w-md w-full">
-              <CardContent className="p-8 text-center">
-                <RiToolsLine className="w-12 h-12 text-secondary mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-foreground mb-2">Deployment Issue?</h3>
-                <p className="text-sm text-muted-foreground mb-6">
-                  Describe your NVIDIA AI Factory deployment problem and get quick, actionable solutions backed by NVIDIA documentation.
-                </p>
-                <div className="space-y-2 text-left">
-                  {[
-                    'Triton model loading fails with OOM',
-                    'GPU not detected in Kubernetes pod',
-                    'TensorRT conversion errors for ONNX model',
-                  ].map((example, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => sendMessage(example)}
-                      className="w-full text-left px-3 py-2 rounded bg-muted/20 border border-border/20 text-xs text-muted-foreground hover:text-foreground hover:border-secondary/30 transition-all"
-                    >
-                      <RiSearchLine className="w-3 h-3 inline mr-2 text-secondary" />
-                      {example}
-                    </button>
-                  ))}
+            <div className="max-w-lg w-full space-y-5">
+              <div className="text-center mb-2">
+                <div className="w-14 h-14 rounded-full bg-secondary/10 flex items-center justify-center mx-auto mb-4 neon-border-magenta">
+                  <RiSearchEyeLine className="w-7 h-7 text-secondary" />
                 </div>
-              </CardContent>
-            </Card>
+                <h3 className="text-lg font-semibold text-foreground mb-1.5">What are you troubleshooting?</h3>
+                <p className="text-sm text-muted-foreground/70">
+                  Describe your NVIDIA AI Factory deployment issue. You will get an actionable fix backed by official NVIDIA documentation.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {QUICK_PROMPTS.map((prompt, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => sendMessage(prompt.text)}
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-md glass-card border-border/10 text-left text-xs text-muted-foreground/70 hover:text-foreground hover:border-secondary/20 transition-all group"
+                  >
+                    <span className="text-secondary/40 group-hover:text-secondary transition-colors">{prompt.icon}</span>
+                    <span>{prompt.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         ) : (
           <>
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Messages */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={cn(
-                    'flex',
-                    msg.role === 'user' ? 'justify-end' : 'justify-start'
-                  )}
+                  className={cn('flex msg-animate', msg.role === 'user' ? 'justify-end' : 'justify-start')}
                 >
-                  <div className={cn('max-w-[80%]', msg.role === 'user' ? '' : '')}>
-                    <div
-                      className={cn(
-                        'rounded-lg px-4 py-3',
-                        msg.role === 'user'
-                          ? 'bg-secondary/15 border border-secondary/30 text-foreground'
-                          : msg.metadata?.responsePhase === 'quick_answer'
-                            ? 'glass-card neon-border border-primary/20'
-                            : 'glass-card border-border/20'
-                      )}
-                    >
+                  <div className="max-w-[80%]">
+                    <div className={cn(
+                      'rounded-lg px-4 py-3',
+                      msg.role === 'user'
+                        ? 'bg-secondary/10 border border-secondary/20 text-foreground'
+                        : msg.metadata?.responsePhase === 'quick_answer'
+                          ? 'glass-card neon-border border-primary/10'
+                          : 'glass-card border-border/10'
+                    )}>
                       {msg.role === 'assistant' && msg.metadata?.responsePhase && (
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] mb-2',
-                            msg.metadata.responsePhase === 'quick_answer'
-                              ? 'border-primary/40 text-primary'
-                              : 'border-secondary/40 text-secondary'
+                        <div className="flex items-center gap-1.5 mb-2">
+                          {msg.metadata.responsePhase === 'quick_answer' ? (
+                            <Badge variant="outline" className="text-[9px] border-primary/20 text-primary px-1.5 py-0 h-4">
+                              <TbBolt className="w-2.5 h-2.5 mr-0.5" /> Quick Fix
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[9px] border-secondary/20 text-secondary px-1.5 py-0 h-4">
+                              <TbZoomQuestion className="w-2.5 h-2.5 mr-0.5" /> Deep Dive
+                            </Badge>
                           )}
-                        >
-                          {msg.metadata.responsePhase === 'quick_answer' ? 'Quick Answer' : 'Deep Exploration'}
-                        </Badge>
+                        </div>
                       )}
                       {msg.role === 'assistant' ? renderMarkdown(msg.content) : (
                         <p className="text-sm">{msg.content}</p>
                       )}
                       {msg.metadata?.skillsUpdate && (
-                        <div className="mt-3 pt-2 border-t border-border/20">
-                          <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">
+                        <div className="mt-2.5 pt-2 border-t border-border/10 flex items-center gap-2">
+                          <TbSparkles className="w-3 h-3 text-accent" />
+                          <span className="text-[10px] text-accent">
                             +{msg.metadata.skillsUpdate.mastery_change ?? 0}% {msg.metadata.skillsUpdate.component ?? ''}
-                          </Badge>
+                          </span>
                         </div>
                       )}
                     </div>
@@ -263,48 +273,53 @@ export default function ProblemSolverScreen({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="mt-2 text-secondary hover:text-secondary hover:bg-secondary/10 text-xs"
+                        className="mt-1.5 text-secondary/70 hover:text-secondary hover:bg-secondary/5 text-xs h-7"
                         onClick={() => handleExploreDeeper(msg.content)}
                       >
-                        <TbZoomQuestion className="w-3.5 h-3.5 mr-1" />
-                        Explore Deeper
+                        <TbZoomQuestion className="w-3 h-3 mr-1" />
+                        Explore the concepts behind this
                       </Button>
                     )}
                   </div>
                 </div>
               ))}
               {loading && (
-                <div className="flex justify-start">
-                  <div className="glass-card border-border/20 rounded-lg">
+                <div className="flex justify-start msg-animate">
+                  <div className="glass-card border-border/10 rounded-lg">
                     <TypingIndicator />
                   </div>
                 </div>
               )}
               {error && (
-                <div className="flex justify-center">
-                  <div className="bg-destructive/10 border border-destructive/30 rounded-lg px-4 py-3 text-center">
-                    <p className="text-sm text-destructive">{error}</p>
+                <div className="flex justify-center msg-animate">
+                  <div className="bg-destructive/5 border border-destructive/20 rounded-lg px-4 py-3 text-center max-w-sm">
+                    <p className="text-sm text-destructive/80">{error}</p>
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="mt-2 border-destructive/40 text-destructive hover:bg-destructive/10"
-                      onClick={() => { setError(null); const lastUser = [...messages].reverse().find(m => m.role === 'user'); if (lastUser) sendMessage(lastUser.content); }}
+                      className="mt-2 text-destructive hover:bg-destructive/5 text-xs"
+                      onClick={() => {
+                        setError(null);
+                        const lastUser = [...messages].reverse().find(m => m.role === 'user');
+                        if (lastUser) sendMessage(lastUser.content);
+                      }}
                     >
-                      Retry
+                      <RiRefreshLine className="w-3 h-3 mr-1" /> Retry
                     </Button>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="p-4 border-t border-border/30">
+            {/* Input */}
+            <div className="p-4 border-t border-border/15">
               <div className="flex items-end gap-2">
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Describe your deployment issue..."
-                  className="flex-1 resize-none rounded-md border border-border/40 bg-input px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-secondary min-h-[42px] max-h-[120px]"
+                  className="flex-1 resize-none rounded-md border border-border/20 bg-input/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 focus:ring-secondary/50 focus:border-secondary/30 min-h-[42px] max-h-[120px] transition-colors"
                   rows={1}
                   disabled={loading}
                 />
@@ -312,7 +327,7 @@ export default function ProblemSolverScreen({
                   onClick={() => sendMessage(input)}
                   disabled={!input.trim() || loading}
                   size="icon"
-                  className="bg-secondary text-secondary-foreground hover:bg-secondary/90 h-[42px] w-[42px]"
+                  className="bg-secondary text-secondary-foreground hover:bg-secondary/90 h-[42px] w-[42px] flex-shrink-0"
                 >
                   <RiSendPlaneLine className="w-4 h-4" />
                 </Button>
@@ -322,27 +337,28 @@ export default function ProblemSolverScreen({
         )}
       </div>
 
+      {/* Source References Sidebar */}
       {sourcesOpen && (
-        <div className="w-60 border-l border-border/30 flex flex-col bg-card/30">
-          <div className="p-4 border-b border-border/30">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <RiLinkM className="w-4 h-4 text-secondary" />
-              Source References
+        <div className="w-52 border-l border-border/15 flex flex-col" style={{ background: 'hsl(260 25% 8% / 0.5)' }}>
+          <div className="p-3 border-b border-border/15">
+            <h3 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <RiLinkM className="w-3.5 h-3.5 text-secondary" />
+              NVIDIA Sources
             </h3>
           </div>
-          <ScrollArea className="flex-1 p-4">
+          <ScrollArea className="flex-1 p-3">
             {allSources.length === 0 ? (
-              <div className="text-center py-8">
-                <RiLinkM className="w-6 h-6 text-muted-foreground mx-auto mb-2" />
-                <p className="text-xs text-muted-foreground">Sources will appear here as the assistant references NVIDIA documentation</p>
+              <div className="text-center py-10">
+                <RiLinkM className="w-5 h-5 text-muted-foreground/20 mx-auto mb-2" />
+                <p className="text-[11px] text-muted-foreground/40 leading-relaxed">Sources will appear here as the agent references NVIDIA documentation</p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {allSources.map((src, idx) => (
-                  <div key={idx} className="p-2 rounded bg-muted/20 border border-border/20">
+                  <div key={idx} className="p-2 rounded bg-muted/5 border border-border/10">
                     <div className="flex items-start gap-1.5">
-                      <RiLinkM className="w-3 h-3 text-secondary mt-0.5 flex-shrink-0" />
-                      <span className="text-xs text-foreground/80 break-words">{src}</span>
+                      <RiLinkM className="w-2.5 h-2.5 text-secondary/50 mt-1 flex-shrink-0" />
+                      <span className="text-[11px] text-foreground/60 break-words leading-relaxed">{src}</span>
                     </div>
                   </div>
                 ))}

@@ -2,14 +2,13 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { callAIAgent } from '@/lib/aiAgent';
-import { RiSendPlaneLine, RiBookOpenLine, RiLinkM, RiLightbulbLine, RiArrowRightSLine, RiArrowLeftSLine } from 'react-icons/ri';
-import { TbBrain } from 'react-icons/tb';
-import { HiAcademicCap } from 'react-icons/hi2';
+import { RiSendPlaneLine, RiCompass3Line, RiLinkM, RiLightbulbLine, RiArrowRightSLine, RiArrowLeftSLine, RiCheckDoubleLine, RiRefreshLine } from 'react-icons/ri';
+import { TbBrain, TbSparkles } from 'react-icons/tb';
 import type { ChatMessage, SkillsGraphData, SkillsUpdate } from './types';
 import { SOCRATIC_LEARNING_AGENT_ID } from './constants';
 
@@ -20,12 +19,17 @@ interface AdaptiveLearningScreenProps {
   setActiveAgentId: (id: string | null) => void;
 }
 
-function formatInline(text: string) {
-  const parts = text.split(/\*\*(.*?)\*\*/g);
-  if (parts.length === 1) return text;
-  return parts.map((part, i) =>
-    i % 2 === 1 ? <strong key={i} className="font-semibold text-primary">{part}</strong> : part
-  );
+function formatInline(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*.*?\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i} className="font-semibold text-primary">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={i} className="px-1.5 py-0.5 text-xs bg-muted/40 rounded text-accent font-mono">{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
 }
 
 function renderMarkdown(text: string) {
@@ -35,10 +39,10 @@ function renderMarkdown(text: string) {
       {text.split('\n').map((line, i) => {
         if (line.startsWith('### ')) return <h4 key={i} className="font-semibold text-sm mt-3 mb-1 text-primary">{line.slice(4)}</h4>;
         if (line.startsWith('## ')) return <h3 key={i} className="font-semibold text-base mt-3 mb-1">{line.slice(3)}</h3>;
-        if (line.startsWith('# ')) return <h2 key={i} className="font-bold text-lg mt-4 mb-2">{line.slice(2)}</h2>;
-        if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm">{formatInline(line.slice(2))}</li>;
-        if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>;
-        if (!line.trim()) return <div key={i} className="h-1" />;
+        if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm leading-relaxed">{formatInline(line.slice(2))}</li>;
+        if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm leading-relaxed">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>;
+        if (line.startsWith('```')) return null;
+        if (!line.trim()) return <div key={i} className="h-1.5" />;
         return <p key={i} className="text-sm leading-relaxed">{formatInline(line)}</p>;
       })}
     </div>
@@ -48,9 +52,10 @@ function renderMarkdown(text: string) {
 function TypingIndicator() {
   return (
     <div className="flex items-center gap-1.5 px-4 py-3">
-      <div className="w-2 h-2 rounded-full bg-primary typing-dot" />
-      <div className="w-2 h-2 rounded-full bg-primary typing-dot" />
-      <div className="w-2 h-2 rounded-full bg-primary typing-dot" />
+      <div className="w-1.5 h-1.5 rounded-full bg-primary typing-dot" />
+      <div className="w-1.5 h-1.5 rounded-full bg-primary typing-dot" />
+      <div className="w-1.5 h-1.5 rounded-full bg-primary typing-dot" />
+      <span className="text-[10px] text-muted-foreground/50 ml-2">thinking...</span>
     </div>
   );
 }
@@ -80,7 +85,7 @@ export default function AdaptiveLearningScreen({
   const [currentTopic, setCurrentTopic] = useState<string | null>(null);
   const [learningObjective, setLearningObjective] = useState<string | null>(null);
   const [sources, setSources] = useState<string[]>([]);
-  const [lessonStarted, setLessonStarted] = useState(false);
+  const [sessionActive, setSessionActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -115,7 +120,7 @@ export default function AdaptiveLearningScreen({
         const objective = parsed?.learning_objective ?? null;
         const citedSources = Array.isArray(parsed?.sources_cited) ? parsed.sources_cited : [];
         const skillsUpd = parsed?.skills_update ?? null;
-        const lessonComplete = parsed?.lesson_complete ?? false;
+        const sessionComplete = parsed?.lesson_complete ?? false;
 
         if (topic) setCurrentTopic(topic);
         if (objective) setLearningObjective(objective);
@@ -131,7 +136,7 @@ export default function AdaptiveLearningScreen({
             currentTopic: topic ?? undefined,
             learningObjective: objective ?? undefined,
             skillsUpdate: skillsUpd,
-            lessonComplete,
+            sessionComplete,
           },
         };
         setMessages((prev) => [...prev, assistantMsg]);
@@ -143,21 +148,21 @@ export default function AdaptiveLearningScreen({
         setError(result.error ?? 'Unable to reach NVIDIA sources');
       }
     } catch {
-      setError('Unable to reach NVIDIA sources - please retry');
+      setError('Unable to reach NVIDIA sources -- please retry');
     } finally {
       setLoading(false);
       setActiveAgentId(null);
     }
   }, [loading, sessionId, setActiveAgentId, onSkillsUpdate]);
 
-  const handleStartLesson = () => {
-    setLessonStarted(true);
+  const handleStartSession = () => {
+    setSessionActive(true);
     const gapTopic = Array.isArray(skillsData?.priority_gaps) && skillsData.priority_gaps.length > 0
       ? skillsData.priority_gaps[0]?.topic ?? ''
       : '';
     const startMsg = gapTopic
-      ? `I want to learn about ${gapTopic} for NVIDIA AI Factory deployment.`
-      : 'Start a lesson on NVIDIA AI Factory deployment best practices.';
+      ? `I want to understand ${gapTopic} for NVIDIA AI Factory deployment. Guide me through it.`
+      : 'Help me explore NVIDIA AI Factory deployment concepts. Start with the fundamentals.';
     sendMessage(startMsg);
   };
 
@@ -170,124 +175,133 @@ export default function AdaptiveLearningScreen({
 
   return (
     <div className="flex-1 flex overflow-hidden">
+      {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
-        <div className="p-4 border-b border-border/30 flex items-center justify-between">
+        {/* Header */}
+        <div className="p-4 border-b border-border/15 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-primary/15 flex items-center justify-center neon-border">
-              <TbBrain className="w-5 h-5 text-primary" />
+            <div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center neon-border">
+              <RiCompass3Line className="w-4 h-4 text-primary" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-foreground">Adaptive Learning</h2>
-              <p className="text-xs text-muted-foreground">Socratic method -- guided discovery through questions</p>
+              <h2 className="text-base font-semibold text-foreground">Guided Exploration</h2>
+              <p className="text-[11px] text-muted-foreground">Socratic discovery -- learn by reasoning through questions</p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setContextOpen(!contextOpen)}
-            className="text-muted-foreground hover:text-primary"
-          >
-            {contextOpen ? <RiArrowRightSLine className="w-4 h-4" /> : <RiArrowLeftSLine className="w-4 h-4" />}
-            <span className="ml-1 text-xs">{contextOpen ? 'Hide' : 'Show'} Context</span>
-          </Button>
+          {sessionActive && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setContextOpen(!contextOpen)}
+              className="text-muted-foreground/60 hover:text-primary text-xs"
+            >
+              {contextOpen ? <RiArrowRightSLine className="w-4 h-4" /> : <RiArrowLeftSLine className="w-4 h-4" />}
+              <span className="ml-1">{contextOpen ? 'Hide' : 'Show'} Context</span>
+            </Button>
+          )}
         </div>
 
-        {!lessonStarted ? (
+        {!sessionActive ? (
+          /* Empty State - Start Exploration */
           <div className="flex-1 flex items-center justify-center p-6">
-            <Card className="glass-card border-border/30 max-w-md w-full">
-              <CardContent className="p-8 text-center">
-                <HiAcademicCap className="w-12 h-12 text-primary mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-foreground mb-2">Ready to Learn?</h3>
-                <p className="text-sm text-muted-foreground mb-6">
-                  Start an adaptive lesson on NVIDIA AI Factory deployment. The Socratic tutor will guide you through concepts with targeted questions.
+            <Card className="glass-card border-border/20 max-w-md w-full relative overflow-hidden">
+              <div className="absolute inset-0 shimmer opacity-50" />
+              <CardContent className="p-8 text-center relative z-10">
+                <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5 neon-border">
+                  <TbBrain className="w-7 h-7 text-primary" />
+                </div>
+                <h3 className="text-lg font-semibold text-foreground mb-2">Ready to Explore?</h3>
+                <p className="text-sm text-muted-foreground/80 mb-6 leading-relaxed">
+                  Your AI tutor will guide you through NVIDIA AI Factory concepts using Socratic questioning -- you will reason through answers rather than just read them.
                 </p>
                 {Array.isArray(skillsData?.priority_gaps) && skillsData.priority_gaps.length > 0 && (
-                  <div className="mb-4 p-3 rounded bg-muted/20 border border-border/20">
-                    <p className="text-xs text-muted-foreground mb-1">Suggested topic based on your gaps:</p>
+                  <div className="mb-5 p-3 rounded-md bg-primary/5 border border-primary/10 text-left">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Suggested focus area</p>
                     <p className="text-sm text-primary font-medium">{skillsData.priority_gaps[0]?.topic ?? 'General Deployment'}</p>
                   </div>
                 )}
                 <Button
-                  onClick={handleStartLesson}
-                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                  onClick={handleStartSession}
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90 h-10"
                 >
-                  <RiBookOpenLine className="w-4 h-4 mr-2" />
-                  Start Lesson
+                  <TbSparkles className="w-4 h-4 mr-2" />
+                  Start Exploring
                 </Button>
               </CardContent>
             </Card>
           </div>
         ) : (
           <>
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Messages */}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={cn(
-                    'flex',
-                    msg.role === 'user' ? 'justify-end' : 'justify-start'
-                  )}
+                  className={cn('flex msg-animate', msg.role === 'user' ? 'justify-end' : 'justify-start')}
                 >
-                  <div
-                    className={cn(
-                      'max-w-[80%] rounded-lg px-4 py-3',
-                      msg.role === 'user'
-                        ? 'bg-primary/20 border border-primary/30 text-foreground'
-                        : 'glass-card border-border/20'
-                    )}
-                  >
+                  <div className={cn(
+                    'max-w-[78%] rounded-lg px-4 py-3',
+                    msg.role === 'user'
+                      ? 'bg-primary/10 border border-primary/20 text-foreground'
+                      : 'glass-card border-border/10'
+                  )}>
                     {msg.role === 'assistant' ? renderMarkdown(msg.content) : (
                       <p className="text-sm">{msg.content}</p>
                     )}
                     {msg.metadata?.skillsUpdate && (
-                      <div className="mt-3 pt-2 border-t border-border/20">
-                        <Badge variant="outline" className="text-[10px] border-primary/40 text-primary">
+                      <div className="mt-2.5 pt-2 border-t border-border/10 flex items-center gap-2">
+                        <TbSparkles className="w-3 h-3 text-accent" />
+                        <span className="text-[10px] text-accent">
                           +{msg.metadata.skillsUpdate.mastery_change ?? 0}% {msg.metadata.skillsUpdate.component ?? ''}
-                        </Badge>
+                        </span>
                       </div>
                     )}
-                    {msg.metadata?.lessonComplete && (
-                      <div className="mt-3 pt-2 border-t border-border/20">
-                        <Badge className="bg-green-500/20 text-green-400 border border-green-500/30 text-[10px]">
-                          Lesson Complete
-                        </Badge>
+                    {msg.metadata?.sessionComplete && (
+                      <div className="mt-2.5 pt-2 border-t border-border/10 flex items-center gap-2">
+                        <RiCheckDoubleLine className="w-3.5 h-3.5 text-green-400" />
+                        <span className="text-[10px] text-green-400 font-medium">Topic exploration complete</span>
                       </div>
                     )}
                   </div>
                 </div>
               ))}
               {loading && (
-                <div className="flex justify-start">
-                  <div className="glass-card border-border/20 rounded-lg">
+                <div className="flex justify-start msg-animate">
+                  <div className="glass-card border-border/10 rounded-lg">
                     <TypingIndicator />
                   </div>
                 </div>
               )}
               {error && (
-                <div className="flex justify-center">
-                  <div className="bg-destructive/10 border border-destructive/30 rounded-lg px-4 py-3 text-center">
-                    <p className="text-sm text-destructive">{error}</p>
+                <div className="flex justify-center msg-animate">
+                  <div className="bg-destructive/5 border border-destructive/20 rounded-lg px-4 py-3 text-center max-w-sm">
+                    <p className="text-sm text-destructive/80">{error}</p>
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="mt-2 border-destructive/40 text-destructive hover:bg-destructive/10"
-                      onClick={() => { setError(null); if (messages.length > 0) { const lastUser = [...messages].reverse().find(m => m.role === 'user'); if (lastUser) sendMessage(lastUser.content); } }}
+                      className="mt-2 text-destructive hover:bg-destructive/5 text-xs"
+                      onClick={() => {
+                        setError(null);
+                        const lastUser = [...messages].reverse().find(m => m.role === 'user');
+                        if (lastUser) sendMessage(lastUser.content);
+                      }}
                     >
-                      Retry
+                      <RiRefreshLine className="w-3 h-3 mr-1" /> Retry
                     </Button>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="p-4 border-t border-border/30">
+            {/* Input */}
+            <div className="p-4 border-t border-border/15">
               <div className="flex items-end gap-2">
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Type your response..."
-                  className="flex-1 resize-none rounded-md border border-border/40 bg-input px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary min-h-[42px] max-h-[120px]"
+                  placeholder="Share your thoughts or ask a question..."
+                  className="flex-1 resize-none rounded-md border border-border/20 bg-input/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/30 min-h-[42px] max-h-[120px] transition-colors"
                   rows={1}
                   disabled={loading}
                 />
@@ -295,7 +309,7 @@ export default function AdaptiveLearningScreen({
                   onClick={() => sendMessage(input)}
                   disabled={!input.trim() || loading}
                   size="icon"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 h-[42px] w-[42px]"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 h-[42px] w-[42px] flex-shrink-0"
                 >
                   <RiSendPlaneLine className="w-4 h-4" />
                 </Button>
@@ -305,58 +319,56 @@ export default function AdaptiveLearningScreen({
         )}
       </div>
 
-      {contextOpen && lessonStarted && (
-        <div className="w-64 border-l border-border/30 flex flex-col bg-card/30">
-          <div className="p-4 border-b border-border/30">
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <RiLightbulbLine className="w-4 h-4 text-accent" />
-              Context Panel
+      {/* Context Panel */}
+      {contextOpen && sessionActive && (
+        <div className="w-56 border-l border-border/15 flex flex-col" style={{ background: 'hsl(260 25% 8% / 0.5)' }}>
+          <div className="p-3 border-b border-border/15">
+            <h3 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <RiLightbulbLine className="w-3.5 h-3.5 text-accent" />
+              Session Context
             </h3>
           </div>
-          <ScrollArea className="flex-1 p-4">
+          <ScrollArea className="flex-1 p-3">
             <div className="space-y-4">
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Current Topic</p>
+                <p className="text-[9px] text-muted-foreground/50 uppercase tracking-[0.15em] mb-1.5">Active Topic</p>
                 {currentTopic ? (
-                  <Badge variant="outline" className="border-primary/40 text-primary text-xs">
+                  <Badge variant="outline" className="border-primary/20 text-primary text-[11px] font-normal">
                     {currentTopic}
                   </Badge>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Awaiting first response...</p>
+                  <p className="text-[11px] text-muted-foreground/40">Awaiting first response...</p>
                 )}
               </div>
 
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Learning Objective</p>
+                <p className="text-[9px] text-muted-foreground/50 uppercase tracking-[0.15em] mb-1.5">Focus Area</p>
                 {learningObjective ? (
-                  <p className="text-xs text-foreground/80 leading-relaxed">{learningObjective}</p>
+                  <p className="text-[11px] text-foreground/60 leading-relaxed">{learningObjective}</p>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Will appear after lesson starts</p>
+                  <p className="text-[11px] text-muted-foreground/40">Will appear after exploration begins</p>
                 )}
               </div>
 
               <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Source References</p>
+                <p className="text-[9px] text-muted-foreground/50 uppercase tracking-[0.15em] mb-1.5">NVIDIA Sources</p>
                 {sources.length > 0 ? (
                   <div className="space-y-1">
                     {sources.map((src, idx) => (
-                      <div key={idx} className="flex items-center gap-1.5 text-xs text-primary/70">
-                        <RiLinkM className="w-3 h-3 flex-shrink-0" />
-                        <span className="truncate">{src}</span>
+                      <div key={idx} className="flex items-start gap-1 text-[11px] text-primary/60">
+                        <RiLinkM className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                        <span className="break-words leading-relaxed">{src}</span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">No sources cited yet</p>
+                  <p className="text-[11px] text-muted-foreground/40">No sources cited yet</p>
                 )}
               </div>
 
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1.5">Session Stats</p>
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  <p>Messages: {messages.length}</p>
-                  <p>Agent: Socratic Tutor</p>
-                </div>
+              <div className="pt-2 border-t border-border/10">
+                <p className="text-[9px] text-muted-foreground/50 uppercase tracking-[0.15em] mb-1.5">Session</p>
+                <p className="text-[11px] text-muted-foreground/50">{messages.length} exchanges</p>
               </div>
             </div>
           </ScrollArea>
